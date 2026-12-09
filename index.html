@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#183c32">
+  <title>Amigo Oculto</title>
+  <style>
+    :root{
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+      color:#17231f;
+      background:#f4f7f5;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      padding:20px 14px 40px;
+      background:linear-gradient(145deg,#edf4ef,#f8f8f3);
+    }
+    main{
+      max-width:540px;
+      margin:18px auto;
+      background:#fff;
+      border:1px solid #e1e9e3;
+      border-radius:22px;
+      padding:24px;
+      box-shadow:0 12px 40px #173b2b12;
+    }
+    h1{margin:0 0 6px;font-size:1.75rem;color:#183c32}
+    h2{margin:0 0 8px;font-size:1.15rem;color:#183c32}
+    p{line-height:1.5;color:#516059;margin:8px 0}
+    label{display:block;font-weight:650;margin:16px 0 6px;font-size:.95rem}
+    input,select,button{
+      width:100%;
+      font:inherit;
+      border-radius:11px;
+      padding:13px;
+      border:1px solid #cbd8cf;
+      background:#fff;
+    }
+    button{
+      margin-top:14px;
+      background:#1c5946;
+      color:#fff;
+      border:0;
+      font-weight:700;
+      cursor:pointer;
+      transition:opacity .15s ease;
+    }
+    button:hover{opacity:.94}
+    button:disabled{opacity:.55;cursor:wait}
+    .secondary{background:#eef4f0;color:#1c5946;border:1px solid #d4e2d8}
+    .danger{background:#9f2c2c;color:#fff}
+    .note{
+      font-size:.92rem;
+      background:#f0f6f1;
+      border-radius:12px;
+      padding:13px 14px;
+      color:#394e43;
+      margin-top:14px;
+    }
+    .warn{
+      font-size:.92rem;
+      background:#fff8eb;
+      border:1px solid #f0dcad;
+      border-radius:12px;
+      padding:13px 14px;
+      color:#6d4c0f;
+      margin-top:14px;
+    }
+    .badge{
+      display:inline-block;
+      margin-top:8px;
+      padding:6px 11px;
+      border-radius:999px;
+      font-size:.84rem;
+      font-weight:650;
+      background:#e7f2eb;
+      color:#184a38;
+    }
+    .hidden{display:none!important}
+    .result{
+      font-size:1.5rem;
+      font-weight:800;
+      padding:22px 16px;
+      background:#f0f6f1;
+      border:1px solid #d4e2d8;
+      border-radius:14px;
+      text-align:center;
+      color:#184a38;
+      margin:12px 0 4px;
+    }
+    .error{
+      color:#a12b2b;
+      background:#fff1f0;
+      border:1px solid #f5cfcc;
+      padding:12px 14px;
+      border-radius:11px;
+      margin-top:14px;
+      font-size:.93rem;
+    }
+    .row{display:flex;gap:10px}
+    .row button{flex:1}
+    .link-btn{
+      background:transparent;
+      color:#5e6f67;
+      border:0;
+      font-size:.83rem;
+      font-weight:500;
+      text-decoration:underline;
+      padding:6px;
+      margin-top:12px;
+    }
+    footer{
+      font-size:.8rem;
+      color:#7c8b82;
+      margin-top:22px;
+      text-align:center;
+      line-height:1.45;
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Amigo Oculto</h1>
+  <p>Confirme seu par presencial, participe do sorteio ou consulte quem você tirou.</p>
+
+  <!-- Tela exibida somente se SUPABASE_URL e SUPABASE_ANON_KEY não estiverem preenchidos no código -->
+  <section id="setup" class="note hidden">
+    <strong>Configuração inicial (apenas para testes locais)</strong>
+    <p>Preencha os dados do Supabase. Para publicar para os participantes no GitHub Pages, coloque esses valores diretamente nas variáveis <code>SUPABASE_URL</code> e <code>SUPABASE_ANON_KEY</code> no código deste arquivo.</p>
+    <label for="url">URL do projeto Supabase</label>
+    <input id="url" placeholder="https://xxxxxxxx.supabase.co">
+    <label for="key">Chave pública (anon / publishable)</label>
+    <input id="key" placeholder="sb_publishable_... ou anon key">
+    <button id="saveConfig">Salvar e continuar</button>
+  </section>
+
+  <!-- Etapa 1: Código de acesso -->
+  <section id="gate" class="hidden">
+    <label for="access">Código de acesso do grupo</label>
+    <input id="access" type="password" autocomplete="off" placeholder="Digite o código enviado pelo organizador">
+    <button id="enterBtn">Entrar</button>
+    <button id="openConfigBtn" class="link-btn hidden">Alterar URL/chave do Supabase</button>
+  </section>
+
+  <!-- Etapa 2: Seleção de participante e ações -->
+  <section id="app" class="hidden">
+    <div id="phaseBadge" class="badge"></div>
+
+    <label for="person">Selecione exatamente o seu nome</label>
+    <select id="person"><option value="">Selecione seu nome</option></select>
+
+    <!-- Fase 1: confirmação presencial -->
+    <div id="phase1" class="hidden">
+      <p class="note">Você já tirou seu amigo oculto presencialmente. Selecione abaixo quem estava no seu papel.</p>
+      <label for="target">Quem você tirou?</label>
+      <select id="target"><option value="">Selecione o nome</option></select>
+      <button id="askConfirmFixed">Continuar</button>
+    </div>
+
+    <!-- Confirmação extra antes de gravar na Fase 1 -->
+    <div id="confirmFixedBox" class="warn hidden">
+      <strong>Confira antes de confirmar:</strong>
+      <p id="confirmFixedText"></p>
+      <p style="font-size:.85rem;margin-bottom:0">Depois de confirmado, o registro não poderá ser alterado.</p>
+      <div class="row">
+        <button id="cancelFixed" class="secondary">Corrigir</button>
+        <button id="submitFixed">Sim, confirmar</button>
+      </div>
+    </div>
+
+    <!-- Fase 2: sorteio / primeira revelação -->
+    <div id="phase2" class="hidden">
+      <p class="note">A 1ª fase foi concluída! Clique abaixo para sortear e descobrir o seu amigo oculto.</p>
+      <button id="draw">Sortear meu amigo oculto</button>
+    </div>
+
+    <!-- Consulta posterior com confirmação -->
+    <div id="existing" class="hidden">
+      <p class="note">Você já possui um resultado registrado. Para evitar que alguém veja o resultado de outra pessoa sem querer, confirme abaixo antes de exibir.</p>
+      <button id="reveal" class="secondary">Quero ver meu resultado novamente</button>
+    </div>
+
+    <!-- Resultado visível -->
+    <div id="result" class="hidden">
+      <p style="margin-bottom:4px">Seu amigo oculto é:</p>
+      <div class="result" id="resultName"></div>
+      <p style="font-size:.85rem;text-align:center">Guarde em segredo e não tire print para não correr risco de vazar.</p>
+      <button id="hideResult" class="secondary">Ocultar resultado</button>
+    </div>
+
+    <button id="changeCodeBtn" class="link-btn">Sair / Trocar código</button>
+  </section>
+
+  <!-- Área discreta do organizador para conferência e exportação sem spoiler -->
+  <section id="adminBox" class="note hidden">
+    <h2>Auditoria do Organizador</h2>
+    <p>Confira se todos os 25 pares estão completos e válidos sem exibir os nomes na tela.</p>
+    <label for="orgCode">Código do organizador</label>
+    <input id="orgCode" type="password" autocomplete="off" placeholder="Código exclusivo do organizador">
+    <button id="checkIntegrityBtn">Conferir integridade (sem ver nomes)</button>
+    <div id="auditStats" class="note hidden"></div>
+    <div class="row">
+      <button id="copyAuditBtn" class="secondary">Copiar pares (sem exibir)</button>
+      <button id="downloadAuditBtn" class="secondary">Baixar .txt para auditor</button>
+    </div>
+    <button id="closeAdminBtn" class="link-btn">Voltar ao site</button>
+  </section>
+
+  <div id="message" aria-live="polite"></div>
+
+  <footer>
+    Este site não exibe a lista completa de pares.<br>
+    <button id="openAdminBtn" class="link-btn" style="margin-top:6px">Área do organizador (auditoria)</button>
+  </footer>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(() => {
+  // =========================================================================
+  // ANTES DE PUBLICAR NO GITHUB PAGES:
+  // Cole abaixo a Project URL e a chave pública (anon / publishable) do Supabase.
+  // Quando ambos estiverem preenchidos, a tela de configuração não aparecerá.
+  // =========================================================================
+  const SUPABASE_URL = 'https://oqqkxmnrtyctwkamfhml.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_o7CZYdxppi6lVaDgum2jXw_J8Fwm9xj';
+
+  const $ = id => document.getElementById(id);
+  const hasHardcodedConfig = Boolean(SUPABASE_URL.trim() && SUPABASE_ANON_KEY.trim());
+
+  let db = null;
+  let accessCode = '';
+  let participants = [];
+  let current = null;
+  let drawMeta = null;
+
+  function msg(text, isError = false) {
+    const box = $('message');
+    box.innerHTML = '';
+    if (!text) return;
+    const d = document.createElement('div');
+    d.className = isError ? 'error' : 'note';
+    d.textContent = text;
+    box.appendChild(d);
+  }
+
+  function show(id, yes = true) {
+    $(id).classList.toggle('hidden', !yes);
+  }
+
+  function busy(btn, on) {
+    btn.disabled = on;
+  }
+
+  function getConfig() {
+    if (hasHardcodedConfig) {
+      return { url: SUPABASE_URL.trim(), key: SUPABASE_ANON_KEY.trim() };
+    }
+    return {
+      url: (localStorage.getItem('ao_url') || '').trim(),
+      key: (localStorage.getItem('ao_key') || '').trim()
+    };
+  }
+
+  function initDb() {
+    const { url, key } = getConfig();
+    if (!url || !key) return false;
+    db = window.supabase.createClient(url, key);
+    return true;
+  }
+
+  async function rpc(name, args) {
+    if (!db && !initDb()) {
+      throw new Error('Configure a URL e a chave do Supabase primeiro.');
+    }
+    const { data, error } = await db.rpc(name, args);
+    if (error) throw error;
+    return data;
+  }
+
+  function fillSelect(sel, list, placeholder) {
+    sel.innerHTML = '';
+    const first = document.createElement('option');
+    first.value = '';
+    first.textContent = placeholder;
+    sel.appendChild(first);
+    list.forEach(p => {
+      const o = document.createElement('option');
+      o.value = p.id;
+      o.textContent = p.name;
+      sel.appendChild(o);
+    });
+  }
+
+  function clearPersonViews() {
+    show('phase1', false);
+    show('confirmFixedBox', false);
+    show('phase2', false);
+    show('existing', false);
+    show('result', false);
+    $('resultName').textContent = '';
+  }
+
+  function updatePhaseBadge(meta) {
+    if (!meta) return;
+    const badge = $('phaseBadge');
+    if (meta.phase === 'collecting') {
+      badge.textContent = `1ª fase em andamento: ${meta.fixed_confirmed} de ${meta.fixed_expected} confirmações`;
+    } else if (meta.phase === 'drawing') {
+      badge.textContent = '2ª fase liberada: sorteio aberto!';
+    } else {
+      badge.textContent = 'Sorteio completo: consulte seu amigo oculto';
+    }
+  }
+
+  function showResultName(name) {
+    clearPersonViews();
+    $('resultName').textContent = name;
+    show('result', true);
+  }
+
+  function bootScreen() {
+    msg('');
+    clearPersonViews();
+    show('setup', false);
+    show('gate', false);
+    show('app', false);
+    show('adminBox', false);
+
+    if (initDb()) {
+      show('gate', true);
+      show('openConfigBtn', !hasHardcodedConfig);
+    } else {
+      show('setup', true);
+      $('url').value = localStorage.getItem('ao_url') || '';
+      $('key').value = localStorage.getItem('ao_key') || '';
+    }
+  }
+
+  $('saveConfig').onclick = () => {
+    const url = $('url').value.trim();
+    const key = $('key').value.trim();
+    if (!url || !key) {
+      msg('Informe a URL e a chave pública do Supabase.', true);
+      return;
+    }
+    localStorage.setItem('ao_url', url);
+    localStorage.setItem('ao_key', key);
+    db = null;
+    bootScreen();
+    msg('Dados salvos. Agora digite o código de acesso.');
+  };
+
+  $('openConfigBtn').onclick = () => {
+    show('gate', false);
+    show('setup', true);
+    $('url').value = localStorage.getItem('ao_url') || '';
+    $('key').value = localStorage.getItem('ao_key') || '';
+    msg('');
+  };
+
+  async function enterWithCode() {
+    const code = $('access').value.trim();
+    if (!code) {
+      msg('Digite o código de acesso fornecido pelo organizador.', true);
+      return;
+    }
+    try {
+      busy($('enterBtn'), true);
+      msg('');
+      const res = await rpc('enter_draw', { p_code: code });
+      accessCode = code;
+      participants = res.participants || [];
+      drawMeta = res;
+      fillSelect($('person'), participants, 'Selecione seu nome');
+      updatePhaseBadge(drawMeta);
+      show('gate', false);
+      show('app', true);
+      clearPersonViews();
+    } catch (e) {
+      msg(e.message || 'Não foi possível validar o código.', true);
+    } finally {
+      busy($('enterBtn'), false);
+    }
+  }
+
+  $('enterBtn').onclick = enterWithCode;
+  $('access').addEventListener('keydown', e => {
+    if (e.key === 'Enter') enterWithCode();
+  });
+
+  $('changeCodeBtn').onclick = () => {
+    accessCode = '';
+    current = null;
+    $('access').value = '';
+    $('person').value = '';
+    bootScreen();
+  };
+
+  $('person').onchange = async () => {
+    current = participants.find(p => String(p.id) === $('person').value) || null;
+    clearPersonViews();
+    msg('');
+    if (!current) return;
+
+    try {
+      const status = await rpc('participant_status', {
+        p_code: accessCode,
+        p_id: current.id
+      });
+      drawMeta = status;
+      updatePhaseBadge(drawMeta);
+
+      if (status.has_result && status.already_viewed) {
+        show('existing', true);
+      } else if (status.phase === 'collecting') {
+        if (status.is_fixed) {
+          fillSelect(
+            $('target'),
+            participants.filter(p => p.id !== current.id),
+            'Selecione quem você tirou'
+          );
+          show('phase1', true);
+        } else {
+          const faltam = Math.max(0, (status.fixed_expected || 13) - (status.fixed_confirmed || 0));
+          msg(`Seu nome faz parte da 2ª fase. Aguarde as ${faltam} confirmação(ões) restante(s) da 1ª fase.`);
+        }
+      } else if (status.phase === 'drawing' || status.phase === 'complete') {
+        if (!status.is_fixed) {
+          show('phase2', true);
+        } else {
+          msg('A 1ª fase foi encerrada e não há registro pendente para este nome.', true);
+        }
+      } else {
+        msg('Não há ação disponível para este participante no momento.');
+      }
+    } catch (e) {
+      msg(e.message || 'Não foi possível verificar sua situação.', true);
+    }
+  };
+
+  $('askConfirmFixed').onclick = () => {
+    msg('');
+    const targetId = Number($('target').value);
+    if (!targetId || !current) {
+      msg('Selecione quem você tirou presencialmente.', true);
+      return;
+    }
+    const targetObj = participants.find(p => p.id === targetId);
+    if (!targetObj) return;
+    $('confirmFixedText').textContent = `Você (${current.name}) confirma que tirou "${targetObj.name}" no sorteio presencial?`;
+    show('phase1', false);
+    show('confirmFixedBox', true);
+  };
+
+  $('cancelFixed').onclick = () => {
+    show('confirmFixedBox', false);
+    show('phase1', true);
+  };
+
+  $('submitFixed').onclick = async () => {
+    const targetId = Number($('target').value);
+    if (!current || !targetId) return;
+    try {
+      busy($('submitFixed'), true);
+      msg('');
+      const res = await rpc('register_fixed_pair', {
+        p_code: accessCode,
+        p_giver: current.id,
+        p_receiver: targetId
+      });
+      drawMeta = {
+        phase: res.phase,
+        fixed_confirmed: res.confirmed,
+        fixed_expected: res.expected
+      };
+      updatePhaseBadge(drawMeta);
+      showResultName(res.target_name);
+      msg(`Presencial confirmado (${res.confirmed} de ${res.expected}).`);
+    } catch (e) {
+      show('confirmFixedBox', false);
+      show('phase1', true);
+      msg(e.message || 'Não foi possível registrar o par.', true);
+    } finally {
+      busy($('submitFixed'), false);
+    }
+  };
+
+  $('draw').onclick = async () => {
+    if (!current) return;
+    try {
+      busy($('draw'), true);
+      msg('');
+      const res = await rpc('draw_and_get_result', {
+        p_code: accessCode,
+        p_id: current.id
+      });
+      drawMeta = { ...drawMeta, phase: 'complete' };
+      updatePhaseBadge(drawMeta);
+      showResultName(res.target_name);
+      msg('Resultado sorteado e registrado com sucesso!');
+    } catch (e) {
+      msg(e.message || 'Não foi possível realizar o sorteio.', true);
+    } finally {
+      busy($('draw'), false);
+    }
+  };
+
+  $('reveal').onclick = async () => {
+    if (!current) return;
+    try {
+      busy($('reveal'), true);
+      msg('');
+      const res = await rpc('reveal_result', {
+        p_code: accessCode,
+        p_id: current.id
+      });
+      showResultName(res.target_name);
+    } catch (e) {
+      msg(e.message || 'Não foi possível recuperar seu resultado.', true);
+    } finally {
+      busy($('reveal'), false);
+    }
+  };
+
+  $('hideResult').onclick = () => {
+    clearPersonViews();
+    show('existing', true);
+  };
+
+  // --- Auditoria do Organizador ---
+  $('openAdminBtn').onclick = () => {
+    if (!initDb()) {
+      msg('Configure a URL e a chave do Supabase primeiro.', true);
+      return;
+    }
+    msg('');
+    show('setup', false);
+    show('gate', false);
+    show('app', false);
+    show('adminBox', true);
+    show('auditStats', false);
+  };
+
+  $('closeAdminBtn').onclick = () => {
+    $('orgCode').value = '';
+    bootScreen();
+  };
+
+  $('checkIntegrityBtn').onclick = async () => {
+    const code = $('orgCode').value.trim();
+    if (!code) {
+      msg('Digite o código do organizador.', true);
+      return;
+    }
+    try {
+      busy($('checkIntegrityBtn'), true);
+      msg('');
+      const s = await rpc('organizer_audit_summary', { p_org_code: code });
+      const stats = $('auditStats');
+      stats.innerHTML =
+        `<strong>Status:</strong> ${s.is_complete_and_valid ? 'Tudo completo e válido!' : 'Ainda em andamento'}<br>` +
+        `Fase atual: ${s.phase}<br>` +
+        `1ª fase (presenciais): ${s.fixed_count} de ${s.fixed_expected}<br>` +
+        `2ª fase (sorteio): ${s.random_count}<br>` +
+        `Total de pares: ${s.total_assignments} de ${s.total_participants}<br>` +
+        `Pessoas distintas que tiraram: ${s.distinct_givers}<br>` +
+        `Pessoas distintas tiradas: ${s.distinct_receivers}<br>` +
+        `Autossorteios: ${s.self_draws}`;
+      show('auditStats', true);
+    } catch (e) {
+      msg(e.message || 'Não foi possível verificar integridade.', true);
+    } finally {
+      busy($('checkIntegrityBtn'), false);
+    }
+  };
+
+  $('copyAuditBtn').onclick = async () => {
+    const code = $('orgCode').value.trim();
+    if (!code) {
+      msg('Digite o código do organizador.', true);
+      return;
+    }
+    try {
+      busy($('copyAuditBtn'), true);
+      msg('');
+      const txt = await rpc('organizer_export_text', { p_org_code: code });
+      await navigator.clipboard.writeText(txt);
+      msg('Lista copiada para a área de transferência sem ser exibida na tela.');
+    } catch (e) {
+      msg(e.message || 'Não foi possível copiar automaticamente. Use o botão "Baixar .txt".', true);
+    } finally {
+      busy($('copyAuditBtn'), false);
+    }
+  };
+
+  $('downloadAuditBtn').onclick = async () => {
+    const code = $('orgCode').value.trim();
+    if (!code) {
+      msg('Digite o código do organizador.', true);
+      return;
+    }
+    try {
+      busy($('downloadAuditBtn'), true);
+      msg('');
+      const txt = await rpc('organizer_export_text', { p_org_code: code });
+      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'auditoria_amigo_oculto.txt';
+      a.click();
+      URL.revokeObjectURL(a.href);
+      msg('Arquivo baixado sem exibir os nomes na tela.');
+    } catch (e) {
+      msg(e.message || 'Não foi possível baixar o arquivo.', true);
+    } finally {
+      busy($('downloadAuditBtn'), false);
+    }
+  };
+
+  bootScreen();
+})();
+</script>
+</body>
+</html>
